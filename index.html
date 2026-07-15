@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Weather Glass</title>
+  <style>
+    /* ===== RESET & BASE ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      background: #e8edf2;
+      transition: background 0.6s ease, color 0.6s ease;
+    }
+
+    /* ===== DARK MODE ===== */
+    body.dark {
+      background: #0f1724;
+      color: #eef2f6;
+    }
+    body.dark .glass-card {
+      background: rgba(20, 30, 48, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+    }
+    body.dark .glass-card input {
+      background: rgba(255, 255, 255, 0.06);
+      color: #eef2f6;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    body.dark .glass-card input::placeholder { color: #7a8a9e; }
+    body.dark .glass-card input:focus { border-color: #6a8cff; }
+    body.dark .history-item { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.04); }
+    body.dark .history-item:hover { background: rgba(255,255,255,0.08); }
+
+    /* ===== GLASS CARD ===== */
+    .glass-card {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(255, 255, 255, 0.70);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 48px;
+      padding: 28px 24px 32px;
+      box-shadow: 0 20px 50px rgba(0, 20, 40, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      position: relative;
+      z-index: 10;
+      transition: background 0.4s, box-shadow 0.4s;
+    }
+
+    /* ===== ANIMASI LATAR (Kanvas) ===== */
+    #weatherCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .brand {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #2c3e5a, #4a6a8a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    body.dark .brand {
+      background: linear-gradient(135deg, #8ab4ff, #6a8cff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .theme-toggle {
+      background: rgba(0,0,0,0.04);
+      border: none;
+      width: 42px;
+      height: 42px;
+      border-radius: 30px;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.dark .theme-toggle { background: rgba(255,255,255,0.06); }
+    .theme-toggle:hover { background: rgba(0,0,0,0.08); }
+    body.dark .theme-toggle:hover { background: rgba(255,255,255,0.12); }
+
+    /* ===== SEARCH ===== */
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .search-box input {
+      flex: 1;
+      padding: 14px 18px;
+      border-radius: 40px;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      background: rgba(255, 255, 255, 0.6);
+      font-size: 15px;
+      outline: none;
+      transition: border 0.2s, background 0.2s;
+      color: #1a2639;
+    }
+    .search-box input:focus {
+      border-color: #4a6a8a;
+      background: #ffffff;
+    }
+    .search-box button {
+      padding: 14px 24px;
+      border-radius: 40px;
+      border: none;
+      background: #1a2639;
+      color: white;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .search-box button:hover { background: #2c3e5a; }
+    .search-box button:active { transform: scale(0.96); }
+    body.dark .search-box button { background: #4a6a8a; }
+    body.dark .search-box button:hover { background: #5a7a9a; }
+
+    /* ===== API KEY INPUT ===== */
+    .api-key-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .api-key-row input {
+      flex: 1;
+      padding: 10px 16px;
+      border-radius: 30px;
+      border: 1px solid rgba(0,0,0,0.06);
+      background: rgba(255,255,255,0.4);
+      font-size: 13px;
+      outline: none;
+      transition: border 0.2s;
+      color: #1a2639;
+      min-width: 120px;
+    }
+    .api-key-row input:focus { border-color: #4a6a8a; }
+    .api-key-row input::placeholder { color: #9aabbb; }
+    .api-key-row button {
+      padding: 10px 18px;
+      border-radius: 30px;
+      border: none;
+      background: #e8edf2;
+      color: #1a2639;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .api-key-row button:hover { background: #d5dce4; }
+    body.dark .api-key-row input { background: rgba(255,255,255,0.06); color:#eef2f6; border-color:rgba(255,255,255,0.08); }
+    body.dark .api-key-row button { background: #2a3a4e; color: #eef2f6; }
+    body.dark .api-key-row button:hover { background: #3a4a5e; }
+
+    /* ===== WEATHER DISPLAY ===== */
+    .weather-main {
+      text-align: center;
+      padding: 12px 0 6px;
+    }
+    .weather-icon {
+      font-size: 72px;
+      line-height: 1.2;
+      margin-bottom: 2px;
+    }
+    .temp {
+      font-size: 52px;
+      font-weight: 700;
+      letter-spacing: -2px;
+      color: #0b1a2a;
+    }
+    body.dark .temp { color: #f0f4fc; }
+    .desc {
+      font-size: 18px;
+      font-weight: 500;
+      color: #3a4a5e;
+      text-transform: capitalize;
+      margin-top: 2px;
+    }
+    body.dark .desc { color: #b0c4d8; }
+    .city-name {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1a2639;
+      margin-top: 4px;
+    }
+    body.dark .city-name { color: #d0dce8; }
+
+    /* ===== DETAILS GRID ===== */
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin: 20px 0 18px;
+    }
+    .detail-item {
+      background: rgba(255,255,255,0.3);
+      backdrop-filter: blur(4px);
+      border-radius: 20px;
+      padding: 14px 8px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.2);
+      transition: background 0.3s;
+    }
+    body.dark .detail-item { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.04); }
+    .detail-item .label {
+      font-size: 12px;
+      font-weight: 500;
+      color: #5a6a7e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    body.dark .detail-item .label { color: #8a9aae; }
+    .detail-item .value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0b1a2a;
+      margin-top: 4px;
+    }
+    body.dark .detail-item .value { color: #eef2f6; }
+
+    /* ===== HISTORY ===== */
+    .history-section {
+      margin-top: 6px;
+      border-top: 1px solid rgba(0,0,0,0.04);
+      padding-top: 16px;
+    }
+    body.dark .history-section { border-color: rgba(255,255,255,0.04); }
+    .history-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #6a7a8e;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .history-title button {
+      background: none;
+      border: none;
+      color: #6a7a8e;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 4px 8px;
+    }
+    .history-title button:hover { color: #1a2639; }
+    body.dark .history-title button:hover { color: #aabace; }
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .history-item {
+      padding: 6px 16px;
+      background: rgba(255,255,255,0.5);
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid rgba(0,0,0,0.04);
+      cursor: pointer;
+      transition: all 0.15s;
+      color: #1a2639;
+    }
+    .history-item:hover {
+      background: rgba(255,255,255,0.8);
+      transform: translateY(-1px);
+    }
+    body.dark .history-item { color: #d0dce8; }
+    body.dark .history-item:hover { background: rgba(255,255,255,0.08); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 420px) {
+      .glass-card { padding: 20px 16px 24px; border-radius: 32px; }
+      .temp { font-size: 40px; }
+      .weather-icon { font-size: 56px; }
+      .details { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+      .detail-item .value { font-size: 17px; }
+      .search-box button { padding: 12px 16px; font-size: 14px; }
+    }
+    @media (max-width: 360px) {
+      .details { grid-template-columns: 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- KANVAS ANIMASI -->
+  <canvas id="weatherCanvas"></canvas>
+
+  <!-- KARTU UTAMA -->
+  <div class="glass-card" id="app">
+
+    <!-- HEADER -->
+    <div class="header">
+      <span class="brand">✦ Weather Glass</span>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle tema">🌙</button>
+    </div>
+
+    <!-- API KEY -->
+    <div class="api-key-row">
+      <input type="password" id="apiKeyInput" placeholder="Masukkan API Key OpenWeather" />
+      <button id="saveApiBtn">Simpan</button>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Cari kota, misal: Jakarta" />
+      <button id="searchBtn">Cari</button>
+    </div>
+
+    <!-- WEATHER DISPLAY -->
+    <div id="weatherDisplay">
+      <div class="weather-main">
+        <div class="weather-icon" id="iconDisplay">🌤️</div>
+        <div class="temp" id="tempDisplay">--°C</div>
+        <div class="desc" id="descDisplay">Masukkan kota</div>
+        <div class="city-name" id="cityNameDisplay">-</div>
+      </div>
+      <div class="details">
+        <div class="detail-item"><div class="label">Kelembaban</div><div class="value" id="humidity">--%</div></div>
+        <div class="detail-item"><div class="label">Angin</div><div class="value" id="wind">-- m/s</div></div>
+        <div class="detail-item"><div class="label">Tekanan</div><div class="value" id="pressure">-- hPa</div></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="history-section" id="historySection">
+      <div class="history-title">
+        <span>Riwayat</span>
+        <button id="clearHistoryBtn">Hapus semua</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ===== ELEMEN =====
+      const canvas = document.getElementById('weatherCanvas');
+      const ctx = canvas.getContext('2d');
+      const apiInput = document.getElementById('apiKeyInput');
+      const saveApiBtn = document.getElementById('saveApiBtn');
+      const cityInput = document.getElementById('cityInput');
+      const searchBtn = document.getElementById('searchBtn');
+      const iconDisplay = document.getElementById('iconDisplay');
+      const tempDisplay = document.getElementById('tempDisplay');
+      const descDisplay = document.getElementById('descDisplay');
+      const cityNameDisplay = document.getElementById('cityNameDisplay');
+      const humidityDisplay = document.getElementById('humidity');
+      const windDisplay = document.getElementById('wind');
+      const pressureDisplay = document.getElementById('pressure');
+      const historyList = document.getElementById('historyList');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+      const themeToggle = document.getElementById('themeToggle');
+
+      // ===== STATE =====
+      let apiKey = localStorage.getItem('weather_api_key') || '';
+      let history = JSON.parse(localStorage.getItem('weather_history') || '[]');
+      let currentWeather = null;
+      let animationFrame = null;
+      let particles = [];
+      let stars = [];
+      let clouds = [];
+      let isDark = false;
+
+      // ===== INISIALISASI =====
+      if (apiKey) apiInput.value = apiKey;
+
+      // ===== CANVAS RESIZE =====
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ===== PARTICLE SYSTEM (HUJAN / SALJU) =====
+      class Particle {
+        constructor(type = 'rain') {
+          this.type = type;
+          this.reset();
+        }
+        reset() {
+          const w = canvas.width, h = canvas.height;
+          this.x = Math.random() * w;
+          this.y = Math.random() * h - h;
+          this.length = this.type === 'rain' ? 12 + Math.random() * 18 : 4 + Math.random() * 6;
+          this.speed = this.type === 'rain' ? 8 + Math.random() * 14 : 1 + Math.random() * 2;
+          this.opacity = 0.3 + Math.random() * 0.4;
+          this.wind = -0.5 + Math.random() * 1.5;
+          if (this.type === 'snow') {
+            this.size = 2 + Math.random() * 4;
+            this.swing = Math.random() * 2 - 1;
+            this.swingSpeed = 0.02 + Math.random() * 0.03;
+            this.phase = Math.random() * 100;
+          }
+        }
+        update() {
+          this.y += this.speed;
+          this.x += this.wind + (this.type === 'snow' ? Math.sin(this.phase) * 0.3 : 0);
+          if (this.type === 'snow') this.phase += this.swingSpeed;
+          if (this.y > canvas.height + 20) this.reset();
+          if (this.x > canvas.width + 20) this.x = -20;
+          if (this.x < -20) this.x = canvas.width + 20;
+        }
+        draw(ctx) {
+          if (this.type === 'rain') {
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y);
+            ctx.lineTo(this.x + this.wind * 1.5, this.y + this.length);
+            ctx.strokeStyle = `rgba(180, 210, 255, ${this.opacity * 0.8})`;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          } else if (this.type === 'snow') {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity * 0.9})`;
+            ctx.fill();
+          }
+        }
+      }
+
+      // ===== CLOUD =====
+      class Cloud {
+        constructor() {
+          this.x = Math.random() * canvas.width - 200;
+          this.y = 20 + Math.random() * 120;
+          this.w = 120 + Math.random() * 180;
+          this.h = 40 + Math.random() * 40;
+          this.speed = 0.2 + Math.random() * 0.3;
+          this.opacity = 0.15 + Math.random() * 0.2;
+        }
+        update() {
+          this.x += this.speed;
+          if (this.x > canvas.width + 200) this.x = -this.w - 50;
+        }
+        draw(ctx) {
+          const x = this.x, y = this.y, w = this.w, h = this.h;
+          ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+          ctx.beginPath();
+          ctx.ellipse(x, y, w * 0.5, h * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(x - w * 0.25, y + h * 0.1, w * 0.35, h * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(x + w * 0.25, y + h * 0.1, w * 0.3, h * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // ===== STARS =====
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < 120; i++) {
+          stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height * 0.7,
+            r: 0.8 + Math.random() * 1.8,
+            twinkle: 0.02 + Math.random() * 0.04,
+            phase: Math.random() * 100
+          });
+        }
+      }
+      initStars();
+
+      // ===== DRAW FUNCTION =====
+      function drawScene(weatherCode) {
+        if (!canvas || !ctx) return;
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Tentukan kondisi
+        const isNight = currentWeather && currentWeather.isNight;
+        const isRain = weatherCode === 'Rain' || weatherCode === 'Drizzle' || weatherCode === 'Thunderstorm';
+        const isSnow = weatherCode === 'Snow';
+        const isCloudy = weatherCode === 'Clouds' || weatherCode === 'Mist' || weatherCode === 'Fog';
+        const isClear = weatherCode === 'Clear';
+
+        // Gradasi langit
+        let grad;
+        if (isNight) {
+          grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#0a0e1a');
+          grad.addColorStop(0.5, '#141e30');
+          grad.addColorStop(1, '#1a2a3a');
+        } else if (isRain) {
+          grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#2a3a4a');
+          grad.addColorStop(0.6, '#4a5a6a');
+          grad.addColorStop(1, '#6a7a8a');
+        } else if (isCloudy) {
+          grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#8a9aaa');
+          grad.addColorStop(0.5, '#b0c0d0');
+          grad.addColorStop(1, '#d0dce8');
+        } else {
+          grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#6a9af0');
+          grad.addColorStop(0.6, '#90b8f8');
+          grad.addColorStop(1, '#c0d8f0');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Matahari / bulan
+        if (isClear || isCloudy) {
+          if (isNight) {
+            // Bulan
+            ctx.shadowColor = 'rgba(255, 255, 200, 0.3)';
+            ctx.shadowBlur = 60;
+            ctx.beginPath();
+            ctx.arc(w * 0.8, 80, 45, 0, Math.PI * 2);
+            ctx.fillStyle = '#f0f0d0';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            // Fase bulan (setengah)
+            ctx.beginPath();
+            ctx.arc(w * 0.8 + 15, 80, 45, 0, Math.PI * 2);
+            ctx.fillStyle = isNight ? '#0a0e1a' : '#1a2a3a';
+            ctx.fill();
+          } else {
+            // Matahari
+            const gradSun = ctx.createRadialGradient(w * 0.85, 70, 10, w * 0.85, 70, 120);
+            gradSun.addColorStop(0, 'rgba(255, 240, 150, 1)');
+            gradSun.addColorStop(0.3, 'rgba(255, 200, 80, 0.9)');
+            gradSun.addColorStop(1, 'rgba(255, 200, 80, 0)');
+            ctx.fillStyle = gradSun;
+            ctx.beginPath();
+            ctx.arc(w * 0.85, 70, 120, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowColor = 'rgba(255, 200, 100, 0.4)';
+            ctx.shadowBlur = 80;
+            ctx.beginPath();
+            ctx.arc(w * 0.85, 70, 40, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff7e0';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        }
+
+        // Awan (jika tidak hujan deras atau malam)
+        if (!isRain || isSnow) {
+          // Hanya tampilkan awan di siang hari atau jika tidak malam
+          if (!isNight || (isNight && isCloudy)) {
+            clouds.forEach(c => { c.update(); c.draw(ctx); });
+          }
+        }
+
+        // Bintang (jika malam)
+        if (isNight) {
+          stars.forEach(s => {
+            const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(Date.now() * s.twinkle + s.phase));
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+            ctx.fill();
+          });
+        }
+
+        // Partikel hujan atau salju
+        if (isRain) {
+          if (particles.length < 350) {
+            for (let i = particles.length; i < 350; i++) particles.push(new Particle('rain'));
+          }
+          particles.forEach(p => { p.update(); p.draw(ctx); });
+        } else if (isSnow) {
+          if (particles.length < 200) {
+            for (let i = particles.length; i < 200; i++) particles.push(new Particle('snow'));
+          }
+          particles.forEach(p => { p.update(); p.draw(ctx); });
+        } else {
+          particles = [];
+        }
+
+        // Tambahan kabut tipis jika mendung
+        if (isCloudy && !isRain && !isSnow) {
+          ctx.fillStyle = 'rgba(255,255,255,0.04)';
+          ctx.fillRect(0, h * 0.4, w, h * 0.3);
+        }
+
+        animationFrame = requestAnimationFrame(() => drawScene(weatherCode));
+      }
+
+      // ===== INISIALISASI AWAN =====
+      function initClouds() {
+        clouds = [];
+        for (let i = 0; i < 6; i++) {
+          clouds.push(new Cloud());
+        }
+      }
+      initClouds();
+
+      // ===== FETCH CUACA =====
+      async function fetchWeather(city) {
+        if (!apiKey) {
+          alert('Tuan, masukkan API Key OpenWeather terlebih dahulu.');
+          return;
+        }
+        if (!city.trim()) {
+          alert('Masukkan nama kota.');
+          return;
+        }
+
+        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric&lang=id`;
+
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+
+          if (data.cod !== 200) {
+            alert(`Error: ${data.message || 'Kota tidak ditemukan'}`);
+            return;
+          }
+
+          // Simpan data
+          currentWeather = data;
+          const main = data.main;
+          const wind = data.wind;
+          const weather = data.weather[0];
+          const sys = data.sys;
+
+          // Tentukan malam/hari
+          const now = Math.floor(Date.now() / 1000);
+          const isNight = (now < sys.sunrise || now > sys.sunset);
+          currentWeather.isNight = isNight;
+
+          // Update UI
+          const iconMap = {
+            '01d': '☀️', '01n': '🌙',
+            '02d': '⛅', '02n': '☁️',
+            '03d': '☁️', '03n': '☁️',
+            '04d': '☁️', '04n': '☁️',
+            '09d': '🌧️', '09n': '🌧️',
+            '10d': '🌦️', '10n': '🌧️',
+            '11d': '⛈️', '11n': '⛈️',
+            '13d': '❄️', '13n': '❄️',
+            '50d': '🌫️', '50n': '🌫️'
+          };
+          const iconCode = weather.icon;
+          iconDisplay.textContent = iconMap[iconCode] || '🌤️';
+          tempDisplay.textContent = `${Math.round(main.temp)}°C`;
+          descDisplay.textContent = weather.description;
+          cityNameDisplay.textContent = data.name;
+          humidityDisplay.textContent = `${main.humidity}%`;
+          windDisplay.textContent = `${wind.speed} m/s`;
+          pressureDisplay.textContent = `${main.pressure} hPa`;
+
+          // Update animasi
+          const weatherMain = weather.main;
+          // Hentikan animasi lama
+          if (animationFrame) cancelAnimationFrame(animationFrame);
+          // Reset partikel
+          particles = [];
+          // Inisialisasi ulang awan
+          initClouds();
+          // Mulai draw
+          drawScene(weatherMain);
+
+          // Simpan ke history
+          if (!history.includes(data.name)) {
+            history.unshift(data.name);
+            if (history.length > 10) history.pop();
+            localStorage.setItem('weather_history', JSON.stringify(history));
+          }
+          renderHistory();
+
+        } catch (err) {
+          alert('Gagal terhubung ke server. Periksa koneksi atau API Key.');
+        }
+      }
+
+      // ===== RENDER HISTORY =====
+      function renderHistory() {
+        historyList.innerHTML = '';
+        history.forEach(city => {
+          const el = document.createElement('span');
+          el.className = 'history-item';
+          el.textContent = city;
+          el.addEventListener('click', () => {
+            cityInput.value = city;
+            fetchWeather(city);
+          });
+          historyList.appendChild(el);
+        });
+      }
+
+      // ===== EVENT LISTENERS =====
+      searchBtn.addEventListener('click', () => {
+        fetchWeather(cityInput.value.trim());
+      });
+      cityInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') fetchWeather(cityInput.value.trim());
+      });
+
+      saveApiBtn.addEventListener('click', () => {
+        const key = apiInput.value.trim();
+        if (key.length > 10) {
+          apiKey = key;
+          localStorage.setItem('weather_api_key', key);
+          alert('API Key tersimpan.');
+        } else {
+          alert('Key tidak valid. Masukkan key OpenWeather yang benar.');
+        }
+      });
+
+      clearHistoryBtn.addEventListener('click', () => {
+        history = [];
+        localStorage.setItem('weather_history', JSON.stringify(history));
+        renderHistory();
+      });
+
+      // Theme toggle
+      themeToggle.addEventListener('click', () => {
+        isDark = !isDark;
+        document.body.classList.toggle('dark', isDark);
+        themeToggle.textContent = isDark ? '☀️' : '🌙';
+        localStorage.setItem('weather_dark', isDark ? '1' : '0');
+      });
+
+      // Restore dark mode
+      if (localStorage.getItem('weather_dark') === '1') {
+        isDark = true;
+        document.body.classList.add('dark');
+        themeToggle.textContent = '☀️';
+      }
+
+      // ===== INIT =====
+      renderHistory();
+
+      // Coba cuaca default jika ada history
+      if (history.length > 0 && apiKey) {
+        cityInput.value = history[0];
+        fetchWeather(history[0]);
+      } else if (apiKey) {
+        // Default Jakarta
+        cityInput.value = 'Jakarta';
+        fetchWeather('Jakarta');
+      } else {
+        // Tampilkan state kosong dengan animasi default cerah
+        drawScene('Clear');
+        // Tampilkan placeholder
+        iconDisplay.textContent = '🌤️';
+        tempDisplay.textContent = '--°C';
+        descDisplay.textContent = 'Masukkan API Key & kota';
+        cityNameDisplay.textContent = 'Weather Glass';
+      }
+
+      // ===== RESIZE CANVAS =====
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        if (currentWeather) {
+          const wMain = currentWeather.weather[0].main;
+          if (animationFrame) cancelAnimationFrame(animationFrame);
+          drawScene(wMain);
+        }
+      });
+
+      console.log('Weather Glass siap, Tuan.');
+    })();
+  </script>
+</body>
+</html>
